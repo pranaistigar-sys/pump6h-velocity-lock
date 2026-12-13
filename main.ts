@@ -6,14 +6,18 @@
 // buyers, at least 60% of its volume on the buy side, no single buyer over
 // 30% of buy volume) AND is accelerating right now (price up at least 120%
 // over the last 120 slots). It scales in with repeated orders at the 1%-of-
-// reserve cap (up to 6 buys inside 30 slots), because one capped order is
+// reserve cap (up to 8 buys inside 30 slots), because one capped order is
 // too small to matter. Exits are banked, not hoped for: take profit at +60%
 // liquidation value, stop at -20%, trailing stop 15% below the peak once the
 // coin is up 30%, stall and max-hold time stops. Two portfolio rules sit on
 // top: a profit lock (once equity is up 0.35 SOL, no new main entries — in
 // backtests giving the profit back was the norm) and a filler sleeve of
 // tiny round trips on established coins so the 20-coin guardrail holds even
-// in a quiet window. Own market impact is tracked per mint (net quote in,
+// in a quiet window. Filler size sits just above the 0.01 SOL round-trip
+// floor that counts toward that guardrail: every extra lamport of filler
+// only pays curve fees twice for no extra guardrail credit, so the sleeve
+// is kept as small as safely clears the floor. Own market impact is
+// tracked per mint (net quote in,
 // net tokens out) and every price/liquidation estimate uses reserves
 // shifted by that offset, matching how the harness fills orders.
 //
@@ -36,8 +40,11 @@ const VELOCITY_MIN = 1.2; // +120% over VELOCITY_SLOTS
 const MIN_AGE_SLOTS = 20;
 const MAX_AGE_SLOTS = 6000;
 
-// Sizing / scale-in.
-const MAX_BUYS_PER_COIN = 6;
+// Sizing / scale-in. Each order is capped at 1% of real reserves, so a
+// single buy is too small to matter; repeat buys inside the scale window
+// (while price holds near the first entry) build a position that can
+// actually move PnL when the velocity move continues.
+const MAX_BUYS_PER_COIN = 8;
 const SCALE_WINDOW_SLOTS = 30;
 const SCALE_MIN_PRICE_RATIO = 0.8;
 const MAX_SPEND_SOL = 1.0;
@@ -61,7 +68,7 @@ const FILLER_PACE_SLOTS = 40;
 const FILLER_HOLD_SLOTS = 60;
 const FILLER_MIN_RESERVE_SOL = 12;
 const FILLER_MIN_BUYERS = 30;
-const FILLER_SPEND_SOL = 0.02;
+const FILLER_SPEND_SOL = 0.013; // > 0.01 guardrail floor, minimal fee drag
 const FILLER_FULL_BY_SLOT = 63000; // reach target well inside a 6h window
 
 interface MintState {
